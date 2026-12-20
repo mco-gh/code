@@ -9,9 +9,9 @@ import * as Rules from './rules.js';
 //   medium: usually a code that fits every score so far, sometimes one that fits only the latest
 //   hard:   of the codes that fit, the one that leaves the fewest in the worst case
 export const LEVELS = {
-  easy: { name: 'Easy', exactOnly: true },
-  medium: { name: 'Medium', hunch: 0.25 },
-  hard: { name: 'Hard', hunch: 0, minimax: true },
+  easy: { exactOnly: true },
+  medium: { hunch: 0.25 },
+  hard: { hunch: 0, minimax: true },
 };
 
 /** Same shape as openLink() in net.js. */

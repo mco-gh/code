@@ -11,6 +11,8 @@ It is a static app with no build step: open `index.html` from any web server. Th
 - `net.js`, `ice.js`: the link between the two browsers
 - `bot.js`: the computer opponent (Easy, Medium or Hard), which stands in for the link: it hides a code, scores your guesses and guesses yours
 - `app.js`: the lobby, rounds, rematches and score, chat, video and settings
+- `languages/`: all the text, in English, French, Spanish and German. `i18n.js` puts it on the page.
+- `build/check-i18n.mjs`: finds missing or mismatched translations. Run it after changing any text.
 
 ## Fair play
 

@@ -9,12 +9,11 @@
 // can check that every score it was given was honest.
 
 export const LEVELS = {
-  classic: { name: 'Classic', pegs: 4, colors: 6, rows: 10 },
-  tricky: { name: 'Tricky', pegs: 4, colors: 8, rows: 10 },
-  fiendish: { name: 'Fiendish', pegs: 5, colors: 8, rows: 12 },
+  classic: { pegs: 4, colors: 6, rows: 10 },
+  tricky: { pegs: 4, colors: 8, rows: 10 },
+  fiendish: { pegs: 5, colors: 8, rows: 12 },
 };
 
-export const COLOR_NAMES = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink', 'White'];
 
 /** Score a guess against a code. */
 export function score(guess, code) {

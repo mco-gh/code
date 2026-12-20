@@ -1,13 +1,15 @@
 // Code: the page logic. rules.js knows the game, pegs.js draws, net.js connects;
 // this file runs the lobby, the rounds, chat, video and settings.
 import * as Rules from './rules.js';
-import { peg, keys, row, slot } from './pegs.js';
+import { colorName, peg, keys, row, slot } from './pegs.js';
 import { openLink, newCode, cleanCode } from './net.js';
 import { openBot, LEVELS as BOT_LEVELS } from './bot.js';
+import { languagePicker, startLanguage, t, tn } from './i18n.js';
+
+startLanguage('code:lang');
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const TITLE = document.title;
 
 // ── Look ─────────────────────────────────────────────────────────────────────
 const THEMES = {
@@ -50,7 +52,7 @@ for (const [name, theme] of Object.entries(THEMES)) {
   swatch.className = 'theme-swatch';
   swatch.setAttribute('aria-hidden', 'true');
   for (const c of [0, 2, 3, 4]) swatch.append(Object.assign(document.createElement('i'), { style: `background: var(--c${c})` }));
-  button.append(swatch, name);
+  button.append(swatch, t(`theme.${name}`));
   button.addEventListener('click', () => { look.theme = name; applyLook(true); });
   $('theme-list').append(button);
 }
@@ -162,17 +164,21 @@ function toast(message) {
 }
 
 // ── Lobby ────────────────────────────────────────────────────────────────────
+const lobby = {};          // what it shows, to show it again in another language
+/** `error` is the id of a text: 'full' shows `problem.full`. */
 function setLobby(state, error = '') {
+  Object.assign(lobby, { state, error });
   $('setup').hidden = state !== 'idle';
   $('invite').hidden = state !== 'waiting';
   $('joining').hidden = state !== 'joining' && state !== 'opening';
-  $('joining').lastChild.textContent = state === 'opening' ? 'Setting up your game…' : 'Joining the game…';
+  $('joining').lastChild.textContent = t(state === 'opening' ? 'p2p.opening' : 'p2p.joining');
   $('lobby-error').hidden = !error;
-  $('lobby-error').textContent = error;
+  $('lobby-error').textContent = error && t(`problem.${error}`);
   if (state === 'waiting') {
     $('code-text').textContent = code;
-    const { name, pegs, colors } = Rules.LEVELS[levelKey];
-    $('waiting-text').textContent = `${name}: ${pegs} pegs, ${colors} colors. Waiting for them to join…`;
+    const { pegs, colors } = Rules.LEVELS[levelKey];
+    const name = t(`grade.${levelKey}`);
+    $('waiting-text').textContent = t('waiting.level', { name, pegs, colors });
   }
 }
 
@@ -180,20 +186,12 @@ function show(screen) {
   $('lobby').hidden = screen !== 'lobby';
   $('game').hidden = screen !== 'game';
   document.body.dataset.vs = vsBot ? 'bot' : 'friend';
-  $('them-name').textContent = vsBot ? 'Computer' : 'Opponent';
+  $('them-name').textContent = t(vsBot ? 'p2p.computer' : 'p2p.opponent');
 }
 
 const inviteLink = () => `${location.origin}${location.pathname}#${code}`;
 
-const PROBLEMS = {
-  noroom: 'No game found with that code. Check it and try again.',
-  full: 'That game already has two players.',
-  network: 'Couldn’t reach the connection service. Check your internet and try again.',
-  browser: 'This browser can’t make peer-to-peer connections.',
-  lost: 'The connection dropped before the game started.',
-  left: 'The other player left.',
-  unreachable: 'Couldn’t connect to the other player. Try again, or try a different network or browser.',
-};
+const PROBLEMS = ['noroom', 'full', 'network', 'browser', 'lost', 'left', 'unreachable'];
 
 function connect() {
   if (!round) setLobby(host ? 'opening' : 'joining');
@@ -223,7 +221,7 @@ function onPeer() {
   if (round) {
     sendRound(false);
     resend();
-    toast('Your opponent is back.');
+    toast(t('p2p.back'));
     render();
   } else {
     startRound();
@@ -232,7 +230,7 @@ function onPeer() {
 
 function onPeerLeft() {
   peerHere = false;
-  toast('Your opponent disconnected.');
+  toast(t('p2p.gone'));
   render();
 }
 
@@ -243,16 +241,12 @@ function onEnded(reason) {
     code = newCode();                   // someone else has that code; quietly pick another
     return connect();
   }
-  if (!round) return toLobby(PROBLEMS[reason] ?? PROBLEMS.network);
+  if (!round) return toLobby(PROBLEMS.includes(reason) ? reason : 'network');
   if (reason === 'left') {
-    toast('Your opponent left the game.');
+    toast(t('p2p.left'));
     return toLobby();
   }
-  $('lost-text').textContent = host
-    ? 'The connection service dropped. Rejoin to keep this game open for your opponent.'
-    : reason === 'noroom'
-      ? 'Couldn’t find the game. Your opponent may have left.'
-      : 'The link to your opponent dropped. The game is still there if they are.';
+  $('lost-text').textContent = host ? t('lost.service') : t(reason === 'noroom' ? 'lost.noroom' : 'lost.link');
   render();
   if (!$('lost').open) $('lost').showModal();
 }
@@ -270,7 +264,7 @@ function toLobby(error = '') {
   $('chat-empty').hidden = false;
   for (const id of ['lost', 'leave', 'quit-ask']) if ($(id).open) $(id).close();
   if (location.hash) history.replaceState(null, '', location.pathname);
-  document.title = TITLE;
+  document.title = t('title');
   show('lobby');
   setLobby('idle', error);
 }
@@ -298,7 +292,7 @@ try {
 
 function join(text) {
   const wanted = cleanCode(text);
-  if (wanted.length !== 7) return setLobby('idle', 'A game code looks like abc-def.');
+  if (wanted.length !== 7) return setLobby('idle', 'code');
   host = false;
   vsBot = null;
   code = wanted;
@@ -323,7 +317,7 @@ $('lost').addEventListener('cancel', (event) => event.preventDefault());
 if (navigator.share) {
   $('share-btn').hidden = false;
   $('share-btn').addEventListener('click', () => {
-    navigator.share({ title: 'Code', text: 'Can you crack my code?', url: inviteLink() }).catch(() => {});
+    navigator.share({ title: 'Code', text: t('share.text'), url: inviteLink() }).catch(() => {});
   });
 }
 
@@ -499,9 +493,9 @@ function rematch() {
 
 $('again').addEventListener('click', () => {
   if (!round?.result) return;
-  if (host) return peerHere ? rematch() : toast('Your opponent isn’t connected.');
+  if (host) return peerHere ? rematch() : toast(t('p2p.notConnected'));
   send({ t: 'again' });
-  toast('Asked your opponent’s browser for a new round…');
+  toast(t('toast.asked'));
 });
 
 $('over-close').addEventListener('click', () => {
@@ -526,7 +520,7 @@ function render() {
   // Their code: shields until revealed.
   $('their-code').replaceChildren(...Array.from({ length: lv.pegs }, (_, i) => (round.reveal
     ? Object.assign(peg(round.reveal.secret[i]), { style: `--i: ${i}` })
-    : Object.assign(peg(null), { className: 'peg shield', ariaLabel: 'Hidden' }))));
+    : Object.assign(peg(null), { className: 'peg shield', ariaLabel: t('peg.hidden') }))));
   $('their-code').classList.toggle('open', Boolean(round.reveal));
 
   // Our guesses, with the one being filled in.
@@ -555,9 +549,9 @@ function render() {
   $('composer').hidden = !(making || guessing);
   $('make-slots').hidden = !making;
   if (making) $('make-slots').replaceChildren(...draft.map((c, i) => slot(c, i, i === cursor)));
-  $('composer-title').textContent = making ? 'Make your secret code' : `Guess ${round.mine.length + 1} of ${lv.rows}`;
+  $('composer-title').textContent = making ? t('composer.make') : t('composer.guess', { n: round.mine.length + 1, rows: lv.rows });
   $('btn-random').hidden = !making;
-  $('btn-go').textContent = making ? 'Lock it in 🔒' : 'Check';
+  $('btn-go').textContent = t(making ? 'lockIn' : 'check');
   $('btn-go').disabled = draft.includes(null);
   $('palette').replaceChildren(...Array.from({ length: lv.colors }, (_, c) => {
     const button = peg(c);
@@ -565,7 +559,7 @@ function render() {
     b.type = 'button';
     b.className = 'swatch';
     b.dataset.c = c;
-    b.setAttribute('aria-label', `${Rules.COLOR_NAMES[c]} (${c + 1})`);
+    b.setAttribute('aria-label', t('peg.swatch', { color: colorName(c), n: c + 1 }));
     b.append(button);
     return b;
   }));
@@ -578,30 +572,31 @@ function render() {
   $('their-empty').hidden = round.theirs.length > 0;
 
   // Seats.
-  const wins = (n) => (score.me || score.them ? `${n} win${n === 1 ? '' : 's'}` : '');
+  const wins = (n) => (score.me || score.them ? tn('wins', n) : '');
   $('wins-me').textContent = wins(score.me);
   $('wins-them').textContent = wins(score.them);
   $('their-tries').textContent = !round.theirCommit
-    ? 'making a code…'
-    : !round.commit ? 'code locked in 🔒'
-    : them.solved ? `cracked it in ${them.tries} 🔓` : them.quit ? 'gave up' : `${round.theirs.length} of ${lv.rows} tries`;
+    ? t('them.making')
+    : !round.commit ? t('them.locked')
+    : them.solved ? t('them.solved', { n: them.tries }) : them.quit ? t('them.quit') : t('them.tries', { n: round.theirs.length, rows: lv.rows });
   $('seat-me').classList.toggle('turn', guessing || making);
 
   let status = '';
   if (ph === 'over') status = '';      // the result has its own popup above the board
-  else if (making) status = 'Pick a color for each peg. They won’t see it.';
-  else if (ph === 'wait') status = 'Code locked in. Waiting for them to make theirs…';
-  else if (me.solved) status = `You cracked it in ${me.tries}! Waiting to see if they can do better…`;
-  else if (round.mine.length >= lv.rows && round.mine.every((g) => g.result)) status = 'Out of tries. Waiting for them…';
-  else if (!guessing) status = 'Checking…';
-  else if (!round.mine.length) status = 'Crack their code! Fill a row and press Check.';
-  else status = 'Your guess.';
+  else if (making) status = t('status.make');
+  else if (ph === 'wait') status = t('status.locked');
+  else if (me.solved) status = t('status.solved', { n: me.tries });
+  else if (round.mine.length >= lv.rows && round.mine.every((g) => g.result)) status = t('status.out');
+  else if (!guessing) status = t('status.checking');
+  else if (!round.mine.length) status = t('status.first');
+  else status = t('status.guess');
   $('status').textContent = status;
-  document.title = guessing || making ? `Your move · ${TITLE}` : TITLE;
+  const title = t('title');
+  document.title = guessing || making ? t('title.turn', { title }) : title;
   $('quit').hidden = !(ph === 'play' || ph === 'wait') || round.quit.me;
 
   $('link-state').dataset.state = peerHere ? 'on' : 'off';
-  $('link-text').textContent = vsBot ? `🤖 ${BOT_LEVELS[vsBot].name}` : peerHere ? 'Connected' : host ? `Away. They can rejoin with ${code}` : 'Disconnected';
+  $('link-text').textContent = vsBot ? `🤖 ${t(`level.${vsBot}`)}` : peerHere ? t('p2p.connected') : host ? t('p2p.away', { code }) : t('p2p.disconnected');
 
   $('over').hidden = ph !== 'over' || overClosed;
   $('show-result').hidden = ph !== 'over' || !overClosed;
@@ -616,28 +611,27 @@ function celebrate() {
   const me = meSide();
   const them = themSide();
   const won = winner === 'me';
-  const tries = (n) => `${n} ${n === 1 ? 'try' : 'tries'}`;
   if (round.quit.me && !round.quit.them) {
-    $('over-title').textContent = 'You gave up';
-    $('over-sub').textContent = vsBot ? 'The computer takes the round.' : 'Your opponent takes the round.';
+    $('over-title').textContent = t('over.gaveUp');
+    $('over-sub').textContent = t(vsBot ? 'over.roundBot' : 'over.roundFriend');
   } else if (round.quit.them && !round.quit.me) {
-    $('over-title').textContent = 'You win!';
-    $('over-sub').textContent = 'Your opponent gave up.';
+    $('over-title').textContent = t('over.youWin');
+    $('over-sub').textContent = t('over.theyGaveUp');
   } else if (won) {
-    $('over-title').textContent = `Cracked it in ${tries(me.tries)}!`;
-    $('over-sub').textContent = them.solved ? `They needed ${tries(them.tries)}.`
-      : them.tries >= level().rows ? 'They couldn’t crack yours.'
-      : `They hadn’t cracked yours after ${tries(them.tries)}.`;
+    $('over-title').textContent = tn('over.cracked', me.tries);
+    $('over-sub').textContent = them.solved ? tn('over.theyNeeded', them.tries)
+      : them.tries >= level().rows ? t('over.theyFailed')
+      : tn('over.notYet', them.tries);
   } else if (winner === 'them') {
-    $('over-title').textContent = them.solved ? `They cracked it in ${tries(them.tries)}` : 'They win this one';
-    $('over-sub').textContent = me.solved ? `You needed ${tries(me.tries)}. So close!`
-      : `You hadn’t cracked theirs yet. Fancy another round?`;
+    $('over-title').textContent = them.solved ? tn('over.theyCracked', them.tries) : t('over.theyWin');
+    $('over-sub').textContent = me.solved ? tn('over.youNeeded', me.tries)
+      : t('over.another');
   } else {
-    $('over-title').textContent = 'It’s a draw';
-    $('over-sub').textContent = me.solved ? `You both needed ${tries(me.tries)}.` : 'Neither code got cracked.';
+    $('over-title').textContent = t('over.draw');
+    $('over-sub').textContent = me.solved ? tn('over.both', me.tries) : t('over.neither');
   }
   if (round.reveal && !round.reveal.honest) {
-    $('over-sub').textContent += ' ⚠️ Their code doesn’t match the scores they gave.';
+    $('over-sub').textContent += ` ${t('over.mismatch')}`;
   }
   $('over').dataset.outcome = won ? 'won' : winner === null ? 'drawn' : 'lost';
   $('over-icon').textContent = won ? '🏆' : winner === null ? '🤝' : '🏳️';
@@ -669,7 +663,7 @@ async function onMessage(message) {
       return host && round?.result ? rematch() : undefined;
     case 'broken':
       // The guest lost its code (say, a different browser); start over.
-      if (host && round) { toast('Your opponent lost their code, so here’s a fresh round.'); rematch(); }
+      if (host && round) { toast(t('toast.fresh')); rematch(); }
       return;
     case 'chat':
       return addChat('them', String(message.text ?? '').slice(0, 500));
@@ -681,7 +675,7 @@ async function onMessage(message) {
       if (typeof message.commit !== 'string' || !/^[0-9a-f]{64}$/.test(message.commit)) return;
       if (!round.theirCommit) {
         round.theirCommit = message.commit;
-        if (round.commit) toast('They’ve locked in their code. Go!');
+        if (round.commit) toast(t('toast.go'));
       }
       break;
     case 'guess': {
@@ -699,7 +693,7 @@ async function onMessage(message) {
       const ok = (v) => Number.isInteger(v) && v >= 0 && v <= lv.pegs;
       if (!mine || mine.result || !ok(message.exact) || !ok(message.close) || message.exact + message.close > lv.pegs) return;
       mine.result = { exact: message.exact, close: message.close };
-      if (mine.result.exact === lv.pegs) toast('🔓 You cracked it!');
+      if (mine.result.exact === lv.pegs) toast(t('toast.cracked'));
       break;
     }
     case 'quit':
@@ -752,7 +746,7 @@ function addChat(who, text) {
   item.className = who;
   const label = document.createElement('span');
   label.className = 'visually-hidden';
-  label.textContent = who === 'me' ? 'You: ' : 'Opponent: ';
+  label.textContent = t(who === 'me' ? 'p2p.chatYou' : 'p2p.chatThem');
   item.append(label, text);
   log.append(item);
   log.scrollTop = log.scrollHeight;
@@ -765,7 +759,7 @@ $('chat-form').addEventListener('submit', (event) => {
   const input = $('chat-input');
   const text = input.value.trim();
   if (!text) return;
-  if (!link?.connected) return toast('Your opponent isn’t connected right now.');
+  if (!link?.connected) return toast(t('p2p.notNow'));
   send({ t: 'chat', text });
   addChat('me', text);
   input.value = '';
@@ -787,7 +781,7 @@ async function syncMedia() {
       });
     } catch {
       want.cam = want.mic = false;
-      toast('Couldn’t use your camera or microphone. Check this site’s permissions.');
+      toast(t('p2p.noCamera'));
     }
   }
   if (!round && localStream) {           // left the game while the browser was asking
@@ -818,7 +812,7 @@ function showRemote(stream) {
   const video = $('video-them');
   video.srcObject = stream;
   $('videos').dataset.them = !stream ? 'off' : stream.getVideoTracks().length ? 'cam' : 'mic';
-  if (stream) video.play().catch(() => toast('Tap the video to hear your opponent.'));
+  if (stream) video.play().catch(() => toast(t('p2p.tapVideo')));
 }
 $('video-them').addEventListener('click', (event) => event.target.play().catch(() => {}));
 
@@ -894,7 +888,7 @@ async function copy(button, command) {
   tip.textContent = '';
   void button.offsetWidth;
   button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
-  let message = ok ? 'Copied' : 'Copy failed';
+  let message = t(ok ? 'p2p.copied' : 'p2p.copyFailed');
   if (message === lastCopyMessage) message += ' ';   // so screen readers repeat it
   lastCopyMessage = message;
   requestAnimationFrame(() => { tip.textContent = message; });
@@ -920,6 +914,15 @@ if ('CommandEvent' in window) {
     if (command === 'show-modal') document.getElementById(button.getAttribute('commandfor'))?.showModal();
   });
 }
+
+// ── Language ─────────────────────────────────────────────────────────────────
+languagePicker($('lang'), () => {            // write again what the scripts wrote
+  for (const button of $('theme-list').children) button.lastChild.textContent = t(`theme.${button.dataset.theme}`);
+  setLobby(lobby.state, lobby.error);
+  drawDemo();
+  show(round ? 'game' : 'lobby');
+  render();
+});
 
 // ── Boot ─────────────────────────────────────────────────────────────────────
 setLobby('idle');

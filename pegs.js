@@ -1,17 +1,20 @@
 // Building blocks for drawing Code: code pegs, the little scoring pegs, and rows.
-import { COLOR_NAMES } from './rules.js';
+import { t } from './i18n.js';
 
 const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text ?? '' });
+
+/** Red, orange, yellow, green, blue, purple, pink or white. */
+export const colorName = (c) => t(`color.${c}`);
 
 /** A code peg of color `c` (0–7), or an empty hole for null. */
 export function peg(c) {
   const p = el('span', c === null || c === undefined ? 'peg empty' : 'peg');
   if (c !== null && c !== undefined) {
     p.dataset.c = c;
-    p.setAttribute('aria-label', COLOR_NAMES[c]);
+    p.setAttribute('aria-label', colorName(c));
   }
   p.setAttribute('role', 'img');
-  if (c === null || c === undefined) p.setAttribute('aria-label', 'Empty');
+  if (c === null || c === undefined) p.setAttribute('aria-label', t('peg.empty'));
   return p;
 }
 
@@ -25,8 +28,8 @@ export function keys(n, result) {
   }
   box.setAttribute('role', 'img');
   box.setAttribute('aria-label', !result
-    ? 'Not scored yet'
-    : `${result.exact} exact, ${result.close} close`);
+    ? t('keys.none')
+    : t('keys.score', { exact: result.exact, close: result.close }));
   return box;
 }
 
@@ -51,6 +54,6 @@ export function slot(c, index, cursor) {
   b.type = 'button';
   b.dataset.slot = index;
   if (c !== null) b.dataset.c = c;
-  b.setAttribute('aria-label', `Peg ${index + 1}: ${c === null ? 'empty' : COLOR_NAMES[c]}`);
+  b.setAttribute('aria-label', c === null ? t('peg.slotEmpty', { n: index + 1 }) : t('peg.slot', { n: index + 1, color: colorName(c) }));
   return b;
 }

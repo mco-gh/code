@@ -6,6 +6,11 @@ const CACHE = "code-v2";
 const PRECACHE = [
   "./",
   "./app.js",
+  "./i18n.js",
+  "./languages/en.js",
+  "./languages/fr.js",
+  "./languages/es.js",
+  "./languages/de.js",
   "./bot.js",
   "./pegs.js",
   "./rules.js",
