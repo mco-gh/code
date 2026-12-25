@@ -25,11 +25,11 @@ was given. A mismatch is shown on the result card.
 Each player's round (including their code) is kept in `sessionStorage`, so a guest can
 reload mid-round and carry on.
 
-This repo is mounted in [mco-gh/mco.dev](https://github.com/mco-gh/mco.dev) as a git submodule at `static/code`. After pushing a change here, update the submodule pointer there to publish it:
+This repo is mounted in [mco-gh/mco.dev](https://github.com/mco-gh/mco.dev) as a git submodule at `apps/code`. After pushing a change here, update the submodule pointer there to publish it:
 
 ```bash
 cd mco.dev
-git submodule update --remote static/code
+git submodule update --remote apps/code
 git commit -am "Update code"
 git push
 ```
