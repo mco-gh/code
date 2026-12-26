@@ -337,6 +337,10 @@ a.icon-btn { color: inherit; }
 }
 .tray.demo { --peg: clamp(1.7rem, 5vw, 2.4rem); max-inline-size: 21rem; }
 .tray.demo .row:nth-child(n + 5) { opacity: .55; }
+/* Hold their space until app.js draws them, so nothing below moves: the demo is a hidden
+   code and six rows, and the level dots are two lines. */
+.tray.demo:empty { block-size: calc(7 * var(--peg) + 7.91rem); }
+.level-dots:empty { block-size: calc(2 * var(--peg) + 3px + .7rem); }
 
 .switch { display: flex; align-items: center; gap: .6rem; font-weight: 700; cursor: pointer; }
 .switch input { inline-size: 1.3rem; block-size: 1.3rem; margin: 0; }
